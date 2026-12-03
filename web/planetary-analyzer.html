@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <link rel="preload" href="vendor/fonts/anton-regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="vendor/fonts/roboto-variable.ttf" as="font" type="font/ttf" crossorigin>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Astrava · Planetary Image &amp; Environmental Analyzer</title>
+  <meta name="description" content="Integrated Environmental and Image Processing Similarity Engine comparing Moon and Mars reference sites against Earth analog candidates.">
+  <meta name="theme-color" content="#050507">
+  <link rel="icon" href="brand.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="shared-controls.css">
+  <link rel="stylesheet" href="planetary-analyzer.css">
+</head>
+<body class="pa-page">
+  <header class="topbar site-header">
+    <div class="brand">
+      <a href="index.html" aria-label="Astrava home">
+        <img class="brand-mark" src="brand.svg" alt="" width="40" height="40">
+        <span class="wordmark">Astrava</span>
+      </a>
+    </div>
+    <nav class="main-nav" aria-label="Main">
+      <a href="index.html" class="nav-link">Home</a>
+      <a href="learn.html" class="nav-link">Learn</a>
+      <a href="finder.html" class="nav-link">Finder</a>
+      <a href="planetary-analyzer.html" class="nav-link" aria-current="page">Analyzer</a>
+    </nav>
+    <div class="top-right pa-top-actions">
+      <span class="pa-status" id="paStatus">Ready</span>
+      <button class="pa-btn-ghost" id="downloadImgBtn" type="button" disabled>Processed PNG</button>
+      <button class="pa-btn-primary" id="downloadReportBtn" type="button" disabled>Export Report JSON</button>
+    </div>
+  </header>
+
+  <main class="pa-shell">
+    <aside class="pa-sidebar" aria-label="Comparison controls">
+      <div class="pa-intro">
+        <p class="pa-eyebrow">Integrated Similarity Engine</p>
+        <h1 class="pa-title">Planetary &amp; Earth Analyzer</h1>
+        <p class="pa-subtitle">
+          Compare Moon &amp; Mars reference sites against Earth candidates using both
+          Environmental Similarity (<code>S<sub>e</sub></code>) and Image Processing Similarity (<code>S<sub>i</sub></code>).
+        </p>
+      </div>
+
+      <section class="pa-card">
+        <h2 class="pa-card-head">1. Planetary Reference Site</h2>
+        <div class="pa-body-tabs" role="tablist" aria-label="Planetary body">
+          <button type="button" class="pa-seg-btn is-active" data-body="all">All</button>
+          <button type="button" class="pa-seg-btn" data-body="Moon">Moon</button>
+          <button type="button" class="pa-seg-btn" data-body="Mars">Mars</button>
+        </div>
+        <label class="pa-label" for="targetSelect">Reference Target</label>
+        <select id="targetSelect" class="pa-select"></select>
+      </section>
+
+      <section class="pa-card">
+        <h2 class="pa-card-head">2. Earth Candidate Location</h2>
+        <label class="pa-label" for="candidateSelect">Ranked Earth Candidates</label>
+        <select id="candidateSelect" class="pa-select"></select>
+
+        <div class="pa-coord-row">
+          <div>
+            <label class="pa-label" for="latInput">Latitude</label>
+            <input id="latInput" class="pa-input" type="number" step="0.25" min="-89.75" max="89.75" value="34.75">
+          </div>
+          <div>
+            <label class="pa-label" for="lonInput">Longitude</label>
+            <input id="lonInput" class="pa-input" type="number" step="0.25" min="-179.75" max="179.75" value="79.75">
+          </div>
+          <button id="applyCoordBtn" class="pa-btn-ghost" type="button">Apply</button>
+        </div>
+
+        <label class="pa-label" for="tierSelect" style="margin-top:10px">Earth Image Tier Policy</label>
+        <select id="tierSelect" class="pa-select">
+          <option value="auto">Auto (Sentinel-2 z10 → Thumb → Blue Marble HD)</option>
+          <option value="high_res_only">High-Res Only (Cached Sentinel-2 z10 only)</option>
+          <option value="global_hd">Uniform Global HD (Blue Marble 8192×4096)</option>
+        </select>
+      </section>
+
+      <section class="pa-card">
+        <h2 class="pa-card-head">3. Image Processing Operation</h2>
+        <label class="pa-label" for="opSelect">DIP Operation (Applied to Both)</label>
+        <select id="opSelect" class="pa-select"></select>
+        <div class="pa-params" id="opParams"></div>
+      </section>
+
+      <section class="pa-card">
+        <h2 class="pa-card-head">4. Fusion Mode &amp; Weights</h2>
+        <div class="pa-mode-tabs" role="tablist" aria-label="Scoring mode">
+          <button type="button" class="pa-seg-btn" data-mode="environmental">Env (Sₑ)</button>
+          <button type="button" class="pa-seg-btn" data-mode="image">Image (Sᵢ)</button>
+          <button type="button" class="pa-seg-btn is-active" data-mode="integrated">Integrated (Sᶜ)</button>
+        </div>
+        <div class="pa-weight-box" id="weightBox">
+          <div class="pa-param-head">
+            <label for="alphaSlider">α (Env) / β (Image)</label>
+            <span class="pa-mono" id="alphaReadout">0.60 / 0.40</span>
+          </div>
+          <input id="alphaSlider" type="range" min="0" max="1" step="0.05" value="0.60">
+          <p class="pa-hint">Initial experimental default 0.60 / 0.40 (α + β = 1); not claimed optimal.</p>
+        </div>
+        <label class="pa-label" for="missingPolicySelect" style="margin-top:8px">Missing Image Policy</label>
+        <select id="missingPolicySelect" class="pa-select">
+          <option value="unavailable">Mark Integrated Score Unavailable (Recommended)</option>
+          <option value="fallback_environmental">Explicit Fallback to Environmental (Sₑ)</option>
+        </select>
+      </section>
+    </aside>
+
+    <section class="pa-workspace" aria-label="Comparison and integrated dashboard">
+      <!-- KPI Score Strip -->
+      <div class="pa-kpi-grid">
+        <article class="pa-kpi-card">
+          <p class="pa-kpi-label">Engine 1 · Environmental (S<sub>e</sub>)</p>
+          <div class="pa-kpi-val" id="kpiSe">—</div>
+          <p class="pa-kpi-sub" id="kpiSeSub">Weighted Geometric Mean (9 criteria)</p>
+        </article>
+        <article class="pa-kpi-card">
+          <p class="pa-kpi-label">Engine 2 · Image Processing (S<sub>i</sub>)</p>
+          <div class="pa-kpi-val" id="kpiSi">—</div>
+          <p class="pa-kpi-sub" id="kpiSiSub">Feature-based (Texture, Edge, Morph, FFT, Hist)</p>
+        </article>
+        <article class="pa-kpi-card pa-kpi-integrated">
+          <p class="pa-kpi-label">Engine 3 · Integrated (S<sub>c</sub> = αS<sub>e</sub> + βS<sub>i</sub>)</p>
+          <div class="pa-kpi-val" id="kpiSc">—</div>
+          <div class="pa-contrib-bar" aria-label="Score contribution bar">
+            <div class="pa-contrib-env" id="contribEnvBar" style="width:0%"></div>
+            <div class="pa-contrib-img" id="contribImgBar" style="width:0%"></div>
+          </div>
+          <p class="pa-kpi-sub" id="kpiScSub">—</p>
+        </article>
+      </div>
+
+      <!-- Visualization Mode Switcher -->
+      <div class="pa-viz-bar">
+        <div class="pa-viz-tabs" id="vizTabs" role="tablist" aria-label="Visualization mode">
+          <button type="button" class="pa-viz-btn is-active" data-viz="side">Side-by-Side (Orig + Proc)</button>
+          <button type="button" class="pa-viz-btn" data-viz="wipe">Split Wipe</button>
+          <button type="button" class="pa-viz-btn" data-viz="edge">Canny Edges</button>
+          <button type="button" class="pa-viz-btn" data-viz="texture">LBP Texture</button>
+          <button type="button" class="pa-viz-btn" data-viz="fft">2D FFT Spectrum</button>
+          <button type="button" class="pa-viz-btn" data-viz="diff">Difference Map</button>
+        </div>
+        <a id="openFinderLink" class="pa-btn-ghost" href="finder.html">Open in 3D Globe →</a>
+      </div>
+
+      <!-- Visual Comparison Stage -->
+      <div class="pa-stage" id="stagePanels">
+        <section class="pa-panel-card">
+          <header class="pa-panel-head">
+            <h3>Panel A · Planetary Reference</h3>
+            <span class="pa-mono" id="panelATitle">—</span>
+          </header>
+          <div class="pa-pair-grid" id="panelAGrid">
+            <figure class="pa-fig"><figcaption>Original Reference</figcaption><img id="imgPlanOrig" alt="Original planetary reference"></figure>
+            <figure class="pa-fig"><figcaption id="capPlanProc">Processed Reference</figcaption><img id="imgPlanProc" alt="Processed planetary reference"></figure>
+          </div>
+          <dl class="pa-meta-list" id="panelAMeta"></dl>
+        </section>
+
+        <section class="pa-panel-card">
+          <header class="pa-panel-head">
+            <h3>Panel B · Earth Candidate</h3>
+            <span class="pa-mono" id="panelBTitle">—</span>
+          </header>
+          <div class="pa-pair-grid" id="panelBGrid">
+            <figure class="pa-fig"><figcaption>Original Earth</figcaption><img id="imgEarthOrig" alt="Original Earth candidate"></figure>
+            <figure class="pa-fig"><figcaption id="capEarthProc">Processed Earth</figcaption><img id="imgEarthProc" alt="Processed Earth candidate"></figure>
+          </div>
+          <p class="pa-unavailable-note" id="earthUnavailableNote" hidden></p>
+          <dl class="pa-meta-list" id="panelBMeta"></dl>
+        </section>
+      </div>
+
+      <!-- Split Wipe Stage -->
+      <div class="pa-wipe-card" id="stageWipe" hidden>
+        <div class="pa-wipe-box">
+          <img id="wipeEarth" class="pa-wipe-img" alt="Processed Earth">
+          <div class="pa-wipe-overlay" id="wipeOverlay">
+            <img id="wipePlanet" class="pa-wipe-img" alt="Processed Planetary">
+          </div>
+          <div class="pa-wipe-line" id="wipeLine"></div>
+          <span class="pa-wipe-tag pa-wipe-left">Planetary (Processed)</span>
+          <span class="pa-wipe-tag pa-wipe-right">Earth (Processed)</span>
+        </div>
+        <input id="wipeSlider" type="range" min="0" max="100" value="50">
+      </div>
+
+      <!-- Difference Map Stage -->
+      <div class="pa-diff-card" id="stageDiff" hidden>
+        <img id="imgDiff" alt="Qualitative difference map">
+        <p class="pa-diff-note" id="diffNote"></p>
+      </div>
+
+      <!-- Feature & Criteria Breakdown Charts -->
+      <div class="pa-charts-grid">
+        <article class="pa-card">
+          <h3 class="pa-card-head">Environmental Criteria Breakdown (9 Indicators)</h3>
+          <div class="pa-bars" id="envBars"></div>
+        </article>
+        <article class="pa-card">
+          <h3 class="pa-card-head">Image Processing Feature Similarity (5 Groups)</h3>
+          <div class="pa-bars" id="imgBars"></div>
+          <div class="pa-mini-charts" id="imgMiniCharts" hidden>
+            <div class="pa-mini-chart">
+              <div class="pa-mini-head">
+                <span>Intensity Histogram (32-bin)</span>
+                <span class="pa-mini-legend"><i class="dot-plan"></i>Planetary <i class="dot-earth"></i>Earth</span>
+              </div>
+              <canvas id="paHistCanvas" width="320" height="110" aria-label="Planetary vs Earth intensity histogram"></canvas>
+            </div>
+            <div class="pa-mini-chart">
+              <div class="pa-mini-head">
+                <span>2D FFT Radial Frequency Profile</span>
+                <span class="pa-mini-legend"><i class="dot-plan"></i>Planetary <i class="dot-earth"></i>Earth</span>
+              </div>
+              <canvas id="paFftCanvas" width="320" height="110" aria-label="Planetary vs Earth radial FFT energy profile"></canvas>
+            </div>
+          </div>
+          <div class="pa-feature-notes" id="imgFeatureNotes"></div>
+        </article>
+      </div>
+
+      <!-- Multi-Candidate Comparison & Scientific Evaluation -->
+      <article class="pa-card">
+        <div class="pa-eval-head">
+          <div>
+            <h3 class="pa-card-head" style="margin:0">Ranked Candidates &amp; Side-by-Side Comparison</h3>
+            <p class="pa-hint" id="coverageNote" style="margin:4px 0 0">Loading coverage…</p>
+          </div>
+          <button id="runEvalBtn" class="pa-btn-primary" type="button">Run Scientific Evaluation (ROC-AUC &amp; Sensitivity)</button>
+        </div>
+        <div class="pa-table-wrap">
+          <table class="pa-table" id="candidateTable">
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th>Earth Location</th>
+                <th>Coordinates</th>
+                <th>S<sub>e</sub> (Env)</th>
+                <th>S<sub>i</sub> (Image)</th>
+                <th>S<sub>c</sub> (Active)</th>
+                <th>Image Tier</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="candidateTbody"></tbody>
+          </table>
+        </div>
+        <div class="pa-eval-results" id="evalResults" hidden></div>
+      </article>
+    </section>
+  </main>
+
+  <script type="module" src="planetary-analyzer.js"></script>
+</body>
+</html>
