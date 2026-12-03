@@ -453,7 +453,7 @@ This release proves **global screening + explainable ranks + local terrain previ
 4. **Novelty** is distance to a **16-site** catalog—not a claim of “never studied anywhere.”
 5. **Physics ceiling:** open-Earth sites cannot replicate lunar PSR vacuum or exact regolith chemistry; scores mean **best terrestrial proxy** for listed stresses.
 6. **Rock type is the dominant class of a 55 km cell** (GLiM): it marks basaltic country, not individual caves.
-7. **Ice is context only:** MODIS snow/ice months are shown per site but not scored, so cold targets (Haworth, Utopia) can still match glacier ice; telling ice sheets from ice-cemented permafrost needs a dedicated layer.
+7. **Ice is context only:** MODIS snow/ice months are shown per site but not scored, so cold targets (Haworth, Utopia) can still match glacier ice; telling ice sheets from ice-cemented permafrost needs a dedicated layer..
 
 ---
 
